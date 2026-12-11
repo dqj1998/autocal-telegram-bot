@@ -13,6 +13,7 @@ import { createProjectSwitchPresentation } from "../services/project-switch-pres
 import { selectSessionById, type SessionSelectDeps } from "./session-callback-handler.js";
 import { alert, failure } from "./feedback.js";
 import { detachForSessionSwitch } from "../handlers/session-switch.js";
+import { recentPickerHold } from "../services/recent-picker-hold.js";
 
 export type RecentSelectDeps = SessionSelectDeps &
   Pick<
@@ -58,6 +59,7 @@ export async function handleRecentSelect(ctx: Context, deps: RecentSelectDeps): 
       return true;
     }
 
+    recentPickerHold.release("selected");
     const currentSession = getCurrentSession();
     if (currentSession && currentSession.id !== sessionId) {
       try {

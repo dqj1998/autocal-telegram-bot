@@ -41,6 +41,7 @@ import { registerManualCompactionPresentation } from "../events/handlers/manual-
 import { getDashboardButtonLabel } from "../keyboards/dashboard-button.js";
 import { safeBackgroundTask } from "../../utils/safe-background-task.js";
 import { updateOpenCodeConnectionNotice } from "./opencode-connection-notice.js";
+import { recentPickerHold } from "./recent-picker-hold.js";
 
 export interface BotEventSubscriptionService {
   ensureEventSubscription(directory?: string): Promise<void>;
@@ -156,6 +157,7 @@ class EventSubscriptionService implements BotEventSubscriptionService {
   }
 
   clearRuntimeState = (reason: string): void => {
+    recentPickerHold.release("runtime_reset");
     this.deps.sessionCounts.reset();
     this.deps.keyboardManager.updateSessionCounts(null);
     this.deps.backgroundSessionTracker.clear();
