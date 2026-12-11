@@ -19,6 +19,7 @@ import {
 } from "../callbacks/search-interaction.js";
 import { handleRenameTextAnswer } from "../callbacks/rename-callback-handler.js";
 import { handleDashboardOpen } from "../dashboard/dashboard-card.js";
+import { openRecentPicker } from "../commands/recent-command.js";
 import { handleContextButtonPress } from "../menus/context-control-menu.js";
 import { showAgentSelectionMenu } from "../menus/agent-selection-menu.js";
 import { showModelSelectionMenu } from "../menus/model-selection-menu.js";
@@ -30,6 +31,7 @@ import {
   GOAL_BUTTON_TEXT_PATTERN,
   MODEL_BUTTON_TEXT_PATTERN,
   QUEUED_PROMPT_BUTTON_TEXT_PATTERN,
+  SESSION_SUMMARY_BUTTON_TEXT_PATTERN,
   VARIANT_BUTTON_TEXT_PATTERN,
 } from "../message-patterns.js";
 import { promptQueue } from "../../app/managers/prompt-queue-manager.js";
@@ -130,6 +132,8 @@ export function registerMessageRouter(bot: Bot<Context>, deps: MessageRouterDeps
   bot.hears(DASHBOARD_BUTTON_TEXT_PATTERN, (ctx, next) =>
     isDashboardOpen(ctx) ? handleDashboardOpen(ctx, container) : next(),
   );
+
+  bot.hears(SESSION_SUMMARY_BUTTON_TEXT_PATTERN, (ctx) => openRecentPicker(ctx, container));
 
   bot.hears(AGENT_MODE_BUTTON_TEXT_PATTERN, async (ctx) => {
     logger.debug(`[Bot] Agent button pressed: ${ctx.message?.text}`);

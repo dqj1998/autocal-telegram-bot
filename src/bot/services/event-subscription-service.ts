@@ -70,6 +70,7 @@ export type EventSubscriptionServiceDeps = Pick<
   | "questionManager"
   | "renameManager"
   | "scheduledTaskRuntime"
+  | "sessionCounts"
   | "sessionMetricsManager"
   | "summaryAggregator"
 > & Partial<Pick<AppContainer, "manualCompaction">>;
@@ -143,9 +144,20 @@ class EventSubscriptionService implements BotEventSubscriptionService {
   setTelegramContext(bot: Bot<Context> | null, chatId: number | null): void {
     this.botInstance = bot;
     this.chatIdInstance = chatId;
+    this.syncSessionCounts();
+  }
+
+  /**
+   * Only the state is updated here. The reply keyboard is attached to the
+   * bot's next normal message, so a status change never posts a chat bubble.
+   */
+  private syncSessionCounts(): void {
+    this.deps.keyboardManager.updateSessionCounts(this.deps.sessionCounts.getCounts());
   }
 
   clearRuntimeState = (reason: string): void => {
+    this.deps.sessionCounts.reset();
+    this.deps.keyboardManager.updateSessionCounts(null);
     this.deps.backgroundSessionTracker.clear();
     this.routeEvent = this.createRouter();
     this.runtime.reset(reason);
@@ -225,6 +237,7 @@ class EventSubscriptionService implements BotEventSubscriptionService {
       isCurrent: () => this.routeEvent === route,
       onLiveToolActivity: (sessionId, callId) => this.runtime.noteMinimalWork(sessionId, { callId }),
       onSelectedTitleChanged: (previous, title) => this.publishTitle(previous, title),
+      onSessionCountsChanged: () => this.syncSessionCounts(),
     });
     return route;
   }
