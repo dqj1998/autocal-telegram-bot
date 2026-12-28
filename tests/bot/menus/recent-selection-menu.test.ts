@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildRecentMenu } from "../../../src/bot/menus/recent-selection-menu.js";
+import {
+  buildRecentMenu,
+  getRecentCallbackToken,
+} from "../../../src/bot/menus/recent-selection-menu.js";
 import type { RecentSession } from "../../../src/app/services/recent-sessions-service.js";
 import { t } from "../../../src/i18n/index.js";
 
@@ -21,7 +24,14 @@ describe("recent session buttons", () => {
     expect(buttons[2]?.text).toContain("🔐 [third]");
     expect(buttons[3]?.text).toContain("○ [idle]");
     expect(buttons.every((button) => [...button.text].length <= 64)).toBe(true);
-    expect(buttons.map((button) => "callback_data" in button ? button.callback_data : null)).toEqual(["recent:0", "recent:1", "recent:2", "recent:3"]);
+    const callbacks = buttons.map((button) =>
+      "callback_data" in button ? button.callback_data : null,
+    );
+    expect(callbacks.slice(2)).toEqual(["recent:z", "recent:i"]);
+    expect(callbacks[0]).toBe(`recent:${getRecentCallbackToken("x".repeat(100))}`);
+    expect(callbacks[1]).toBe(`recent:${getRecentCallbackToken("y".repeat(100))}`);
+    expect(callbacks[0]).not.toBe(callbacks[1]);
+    expect(callbacks.every((callback) => Buffer.byteLength(callback ?? "", "utf8") <= 64)).toBe(true);
     expect(text).toContain("⏳");
     expect(text).toContain("🔐");
   });
@@ -74,5 +84,23 @@ describe("recent session buttons", () => {
       { session: { id: "a", directory: "/repo", title: "" } as RecentSession["session"], status: "idle" },
     ]);
     expect(keyboard.inline_keyboard.flat()[0]?.text).toBe(`○ [repo] ${t("pinned.default_session_title")}`);
+  });
+
+  it("keeps the same callback token when rows are refreshed and reordered", () => {
+    const first = buildRecentMenu([
+      row("session-a", "/repo-a", "idle"),
+      row("session-b", "/repo-b", "running"),
+    ]).keyboard.inline_keyboard.flat();
+    const second = buildRecentMenu([
+      row("session-b", "/repo-b", "running"),
+      row("session-a", "/repo-a", "idle"),
+    ]).keyboard.inline_keyboard.flat();
+
+    const callbackOf = (buttons: typeof first, text: string) => {
+      const button = buttons.find((candidate) => candidate.text.includes(text));
+      return button && "callback_data" in button ? button.callback_data : undefined;
+    };
+    expect(callbackOf(second, "repo-a")).toBe(callbackOf(first, "repo-a"));
+    expect(callbackOf(first, "repo-a")).toBe("recent:session-a");
   });
 });

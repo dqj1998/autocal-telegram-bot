@@ -98,6 +98,7 @@ describe("bot/message-patterns", () => {
       SESSION_SUMMARY_BUTTON_TEXT_PATTERN,
     );
     expect(isReplyKeyboardButtonText(formatQueuedPromptButtonLabel(1, "queued"))).toBe(true);
+    expect(isReplyKeyboardButtonText("🗂 organize my notes")).toBe(false);
     expect(isReplyKeyboardButtonText("Create a migration plan")).toBe(false);
   });
 });

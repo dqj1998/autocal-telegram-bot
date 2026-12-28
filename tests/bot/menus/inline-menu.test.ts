@@ -16,6 +16,7 @@ let deps: AppContainer;
 function createReplyContext(messageId: number = 1): Context {
   return {
     chat: { id: 100 },
+    api: { deleteMessage: vi.fn().mockResolvedValue(true) },
     reply: vi.fn().mockResolvedValue({ message_id: messageId }),
     answerCallbackQuery: vi.fn().mockResolvedValue(undefined),
     deleteMessage: vi.fn().mockResolvedValue(undefined),
@@ -213,5 +214,39 @@ describe("bot/menus/inline-menu", () => {
 
     expect(handled).toBe(true);
     expect(deps.interactionManager.getSnapshot()).toBeNull();
+  });
+
+  it("does not activate over a newer interaction and deletes its message", async () => {
+    deps.interactionManager.start({
+      kind: "question",
+      expectedInput: "mixed",
+      payload: {
+        questions: [],
+        currentIndex: 0,
+        selectedOptions: new Map(),
+        customAnswers: new Map(),
+        selectedCustomAnswers: new Set(),
+        customInputQuestionIndex: null,
+        activeMessageId: null,
+        messageIds: [],
+        requestID: "q1",
+        sessionId: "s1",
+        answeredFromTelegram: false,
+        dismissing: false,
+        settledWhileSending: null,
+        lastCancelFailed: false,
+      },
+    });
+    const ctx = createReplyContext(44);
+    const messageId = await replyWithInlineMenu(ctx, {
+      menuKind: "recent",
+      text: "Recent sessions",
+      keyboard: new InlineKeyboard().text("A", "recent:a"),
+      shouldActivate: (state) => state === null || state.metadata.menuKind === "recent",
+    }, deps);
+
+    expect(messageId).toBeNull();
+    expect(ctx.api.deleteMessage).toHaveBeenCalledWith(100, 44);
+    expect(deps.interactionManager.getSnapshot()?.kind).toBe("question");
   });
 });

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { InlineKeyboard } from "grammy";
 import { getProjectFolderName } from "./project-selection-menu.js";
 import { resolveProjectName } from "./project-name.js";
@@ -6,6 +7,7 @@ import { t } from "../../i18n/index.js";
 import { formatSessionTitle } from "../../app/formatters/session-title-formatter.js";
 
 export const RECENT_CALLBACK_PREFIX = "recent:";
+const CALLBACK_DATA_MAX_BYTES = 64;
 const GLYPHS: Record<RecentStatus, string> = {
   running: "⏳", idle: "○", question: "❓", permission: "🔐", unread: "🔔",
 };
@@ -62,6 +64,32 @@ function projectNames(rows: RecentSession[]): string[] {
   return rows.map(({ session }) => names.get(session.directory) ?? getProjectFolderName(session.directory));
 }
 
+export interface RecentCallbackTarget {
+  sessionId: string;
+  directory: string;
+}
+
+/** A stable callback token for a session, not its row number, so a refreshed menu never redirects an old button. */
+export function getRecentCallbackToken(sessionId: string): string {
+  if (Buffer.byteLength(`${RECENT_CALLBACK_PREFIX}${sessionId}`, "utf8") <= CALLBACK_DATA_MAX_BYTES) {
+    return sessionId;
+  }
+
+  const digest = createHash("sha256").update(sessionId).digest("hex").slice(0, 24);
+  return `h:${digest}`;
+}
+
+export function buildRecentTargets(rows: RecentSession[]): Record<string, RecentCallbackTarget> {
+  const targets: Record<string, RecentCallbackTarget> = {};
+  for (const { session } of rows) {
+    targets[getRecentCallbackToken(session.id)] = {
+      sessionId: session.id,
+      directory: session.directory,
+    };
+  }
+  return targets;
+}
+
 export function buildRecentMenu(
   rows: RecentSession[],
   currentSessionId?: string,
@@ -78,7 +106,7 @@ export function buildRecentMenu(
     const trimmed = title.length > available
       ? `${title.slice(0, Math.max(0, available - 1)).join("")}…`
       : displayTitle;
-    keyboard.text(`${prefix}${trimmed}`, `${RECENT_CALLBACK_PREFIX}${index}`).row();
+    keyboard.text(`${prefix}${trimmed}`, `${RECENT_CALLBACK_PREFIX}${getRecentCallbackToken(session.id)}`).row();
   });
   return {
     text: [t("recent.heading"), "", `⏳ ${t("recent.running")} · ○ ${t("recent.idle")} · 🔔 ${t("recent.status.unread")} · ❓ ${t("recent.question")} · 🔐 ${t("recent.permission")}`].join("\n"),

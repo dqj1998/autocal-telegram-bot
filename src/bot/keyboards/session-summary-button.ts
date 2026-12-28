@@ -1,6 +1,7 @@
 import type { SessionStatusCounts } from "../../app/managers/session-counts-manager.js";
 
-export const SESSION_SUMMARY_BUTTON_TEXT_PATTERN = /^🗂/u;
+// Only the exact button label, never a prompt that merely starts with the same icon.
+export const SESSION_SUMMARY_BUTTON_TEXT_PATTERN = /^🗂(?: ⏳\d+ ○\d+ 🔐\d+ ❓\d+(?: 🔔\d+)?)?$/u;
 
 /**
  * Reply-keyboard label for the session status summary. It is intentionally

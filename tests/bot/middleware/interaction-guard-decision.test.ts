@@ -257,7 +257,7 @@ describe("interaction guard", () => {
   it("allows the status summary button and /recent while a session is busy", () => {
     deps.foregroundSessionState.markBusy("session", "/repo");
 
-    const panel = resolveInteractionGuardDecision(createContext({ text: "🗂 ⏳1 ○2" }), deps);
+    const panel = resolveInteractionGuardDecision(createContext({ text: "🗂 ⏳1 ○2 🔐0 ❓0" }), deps);
     const command = resolveInteractionGuardDecision(createContext({ text: "/recent" }), deps);
     const callback = resolveInteractionGuardDecision(
       createContext({ callbackData: "recent:0" }),
@@ -269,6 +269,22 @@ describe("interaction guard", () => {
     expect(callback.allow).toBe(true);
   });
 
+  it("allows cancelling the open status summary picker while a session is busy", () => {
+    deps.foregroundSessionState.markBusy("session", "/repo");
+    startInteractionForTest(deps.interactionManager, {
+      kind: "inline",
+      expectedInput: "callback",
+      metadata: { menuKind: "recent", messageId: 42 },
+    });
+
+    const decision = resolveInteractionGuardDecision(
+      createContext({ callbackData: "inline:cancel:recent" }),
+      deps,
+    );
+
+    expect(decision.allow).toBe(true);
+  });
+
   it("does not replace a permission prompt with the status summary", () => {
     deps.foregroundSessionState.markBusy("session", "/repo");
     startInteractionForTest(deps.interactionManager, {
@@ -276,16 +292,21 @@ describe("interaction guard", () => {
       expectedInput: "callback",
     });
 
-    const panel = resolveInteractionGuardDecision(createContext({ text: "🗂 ⏳1" }), deps);
+    const panel = resolveInteractionGuardDecision(createContext({ text: "🗂 ⏳1 ○0 🔐0 ❓0" }), deps);
     const command = resolveInteractionGuardDecision(createContext({ text: "/recent" }), deps);
     const callback = resolveInteractionGuardDecision(
       createContext({ callbackData: "recent:0" }),
+      deps,
+    );
+    const cancel = resolveInteractionGuardDecision(
+      createContext({ callbackData: "inline:cancel:recent" }),
       deps,
     );
 
     expect(panel.allow).toBe(false);
     expect(command.allow).toBe(false);
     expect(callback.allow).toBe(false);
+    expect(cancel.allow).toBe(false);
     expect(deps.interactionManager.getSnapshot()?.kind).toBe("permission");
   });
 

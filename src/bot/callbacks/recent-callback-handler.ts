@@ -8,7 +8,7 @@ import { isProjectFolderAllowed } from "../../app/services/project-folder-filter
 import { t } from "../../i18n/index.js";
 import { logger } from "../../utils/logger.js";
 import { ensureActiveInlineMenu } from "../menus/inline-menu.js";
-import { RECENT_CALLBACK_PREFIX } from "../menus/recent-selection-menu.js";
+import { RECENT_CALLBACK_PREFIX, type RecentCallbackTarget } from "../menus/recent-selection-menu.js";
 import { createProjectSwitchPresentation } from "../services/project-switch-presentation.js";
 import { selectSessionById, type SessionSelectDeps } from "./session-callback-handler.js";
 import { alert, failure } from "./feedback.js";
@@ -31,13 +31,19 @@ export async function handleRecentSelect(ctx: Context, deps: RecentSelectDeps): 
   if (!data?.startsWith(RECENT_CALLBACK_PREFIX)) return false;
   if (!(await ensureActiveInlineMenu(ctx, "recent", deps))) return true;
 
-  const indexText = data.slice(RECENT_CALLBACK_PREFIX.length);
+  const token = data.slice(RECENT_CALLBACK_PREFIX.length);
   const metadata = deps.interactionManager.getSnapshot()?.metadata;
-  const index = /^\d+$/.test(indexText) ? Number(indexText) : -1;
-  const ids = metadata?.sessionIds;
-  const directories = metadata?.directories;
-  const sessionId = Array.isArray(ids) ? ids[index] : undefined;
-  const directory = Array.isArray(directories) ? directories[index] : undefined;
+  const targets = metadata?.recentTargets;
+  const rawTarget =
+    targets && typeof targets === "object"
+      ? (targets as Record<string, unknown>)[token]
+      : undefined;
+  const target =
+    rawTarget && typeof rawTarget === "object"
+      ? (rawTarget as Partial<RecentCallbackTarget>)
+      : undefined;
+  const sessionId = target?.sessionId;
+  const directory = target?.directory;
   if (typeof sessionId !== "string" || typeof directory !== "string") {
     await ctx.answerCallbackQuery({ text: t("inline.inactive_callback"), show_alert: true });
     return true;

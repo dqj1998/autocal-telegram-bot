@@ -30,4 +30,12 @@ describe("session summary button", () => {
     expect(SESSION_SUMMARY_BUTTON_TEXT_PATTERN.test("🗂 ⏳2 ○5 🔐1 ❓0")).toBe(true);
     expect(SESSION_SUMMARY_BUTTON_TEXT_PATTERN.test("hello")).toBe(false);
   });
+
+  it("matches the full label and the icon fallback, never an ordinary prompt with the same icon", () => {
+    expect(SESSION_SUMMARY_BUTTON_TEXT_PATTERN.test("🗂")).toBe(true);
+    expect(SESSION_SUMMARY_BUTTON_TEXT_PATTERN.test("🗂 ⏳0 ○1 🔐0 ❓0 🔔3")).toBe(true);
+    expect(SESSION_SUMMARY_BUTTON_TEXT_PATTERN.test("🗂 please summarize this repo")).toBe(false);
+    expect(SESSION_SUMMARY_BUTTON_TEXT_PATTERN.test("🗂 ⏳2")).toBe(false);
+    expect(SESSION_SUMMARY_BUTTON_TEXT_PATTERN.test("🗂something")).toBe(false);
+  });
 });

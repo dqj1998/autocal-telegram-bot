@@ -240,6 +240,12 @@ class EventSubscriptionService implements BotEventSubscriptionService {
       onLiveToolActivity: (sessionId, callId) => this.runtime.noteMinimalWork(sessionId, { callId }),
       onSelectedTitleChanged: (previous, title) => this.publishTitle(previous, title),
       onSessionCountsChanged: () => this.syncSessionCounts(),
+      onAgentPromptRequested: (sessionId) => {
+        const root = this.deps.summaryAggregator.getRootSessionId(sessionId);
+        if (this.policy.isForegroundSession(sessionId) || this.policy.isForegroundSession(root)) {
+          recentPickerHold.release("agent_prompt_requested");
+        }
+      },
     });
     return route;
   }

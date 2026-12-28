@@ -34,6 +34,8 @@ export interface EventRouterOptions {
   onLiveToolActivity?: (sessionId: string, callId: string) => void;
   onSelectedTitleChanged?: (previous: SessionInfo, title: string) => void;
   onSessionCountsChanged?: () => void;
+  /** A question or permission request arrived for this session; a held picker must let it through. */
+  onAgentPromptRequested?: (sessionId: string) => void;
 }
 
 /** The session an event belongs to, read from the event itself. */
@@ -76,10 +78,18 @@ export function createEventRouter({
   onLiveToolActivity,
   onSelectedTitleChanged,
   onSessionCountsChanged,
+  onAgentPromptRequested,
 }: EventRouterOptions): (envelope: EventEnvelope) => void {
   const backgroundTails = new Map<string, Promise<void>>();
 
   return ({ event, directory, backgroundOnly }) => {
+    const sessionId = getEventSessionId(event);
+    if (
+      sessionId &&
+      (event.type === "question.asked" || event.type === "permission.asked")
+    ) {
+      onAgentPromptRequested?.(sessionId);
+    }
     if (deps.sessionCounts?.applyEvent(event)) {
       onSessionCountsChanged?.();
     }
@@ -94,7 +104,6 @@ export function createEventRouter({
       deps.manualCompaction?.reconcile(true);
     }
 
-    const sessionId = getEventSessionId(event);
     if ((event.type as string) === "prompt_inbox.receipt") {
       if (sessionId) {
         const { receipt } = event.properties as unknown as { receipt: InboxReceipt };

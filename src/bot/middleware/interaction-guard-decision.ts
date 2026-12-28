@@ -20,6 +20,7 @@ import { isKnownCommand } from "../routers/command-utils.js";
 import { getCurrentSession } from "../../app/services/session-service.js";
 import { getIncomingPrompt } from "../handlers/rich-message-handler.js";
 import { isSearchCancel } from "../callbacks/search-interaction.js";
+import { INLINE_MENU_CANCEL_PREFIX } from "../menus/inline-menu.js";
 
 export type InteractionGuardDecisionDeps = Pick<
   AppContainer,
@@ -222,7 +223,9 @@ export function resolveInteractionGuardDecision(
     state.metadata.menuKind === "recent";
   const sessionSummaryPress = isSessionSummaryButtonPress(ctx);
   const recentCommand = command === "/recent";
-  const recentCallback = ctx.callbackQuery?.data?.startsWith("recent:") === true;
+  const recentCallback =
+    callbackData?.startsWith("recent:") === true ||
+    callbackData === `${INLINE_MENU_CANCEL_PREFIX}recent`;
 
   // The status button and the Recent picker are the one-tap switch path. They
   // may run while a session is busy, but must not replace an approval or poll.

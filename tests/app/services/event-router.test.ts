@@ -200,4 +200,22 @@ describe("app/services/event-router", () => {
     );
     expect(deps.summaryAggregator.processEvent).not.toHaveBeenCalled();
   });
+
+  it("notifies a prompt request hook before the aggregator can defer it", () => {
+    const { routerDeps } = createDeps();
+    const onAgentPromptRequested = vi.fn();
+    const route = createEventRouter({
+      deps: routerDeps,
+      isForegroundSession: () => true,
+      onAgentPromptRequested,
+    });
+
+    route(envelope({ type: "question.asked", properties: { id: "q1", sessionID: "session-1" } }));
+    route(envelope({ type: "permission.asked", properties: { id: "p1", sessionID: "session-2" } }));
+    route(envelope({ type: "session.idle", properties: { sessionID: "session-1" } }));
+
+    expect(onAgentPromptRequested).toHaveBeenNthCalledWith(1, "session-1");
+    expect(onAgentPromptRequested).toHaveBeenNthCalledWith(2, "session-2");
+    expect(onAgentPromptRequested).toHaveBeenCalledTimes(2);
+  });
 });

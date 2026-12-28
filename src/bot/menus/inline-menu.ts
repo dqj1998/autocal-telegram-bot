@@ -37,6 +37,8 @@ interface InlineMenuReplyOptions {
   parseMode?: "Markdown" | "HTML";
   metadata?: InteractionMetadata;
   cancelButtonText?: string;
+  /** After the message is sent, refuse to replace a newer interaction (for example a prompt that arrived meanwhile). */
+  shouldActivate?: (state: InteractionState | null) => boolean;
 }
 
 export function isInlineMenuKind(value: string): value is InlineMenuKind {
@@ -106,7 +108,7 @@ export async function replyWithInlineMenu(
   ctx: Context,
   options: InlineMenuReplyOptions,
   deps: InlineMenuDeps,
-): Promise<number> {
+): Promise<number | null> {
   const keyboard = appendInlineMenuCancelButton(
     options.keyboard,
     options.menuKind,
@@ -124,6 +126,17 @@ export async function replyWithInlineMenu(
   }
 
   const message = await ctx.reply(options.text, replyOptions);
+
+  const currentState = deps.interactionManager.getSnapshot();
+  if (options.shouldActivate && !options.shouldActivate(currentState)) {
+    logger.debug(
+      `[InlineMenu] Skipped menu activation because another interaction is active: kind=${options.menuKind}, messageId=${message.message_id}, activeKind=${currentState?.kind || "none"}`,
+    );
+    if (ctx.chat) {
+      await ctx.api.deleteMessage(ctx.chat.id, message.message_id).catch(() => {});
+    }
+    return null;
+  }
 
   deps.interactionManager.start({
     kind: "inline",
