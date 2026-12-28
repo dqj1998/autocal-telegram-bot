@@ -30,6 +30,7 @@ const COMMAND_DEFINITIONS: BotCommandI18nDefinition[] = [
   { command: "detach", descriptionKey: "cmd.description.detach" },
   { command: "sessions", descriptionKey: "cmd.description.sessions" },
   { command: "recent", descriptionKey: "cmd.description.recent" },
+  { command: "panel", descriptionKey: "cmd.description.panel" },
   { command: "messages", descriptionKey: "cmd.description.messages" },
   { command: "settings", descriptionKey: "cmd.description.settings" },
   { command: "projects", descriptionKey: "cmd.description.projects" },

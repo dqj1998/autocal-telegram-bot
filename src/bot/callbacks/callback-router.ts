@@ -22,6 +22,7 @@ import { handleProjectSearchCallback, handleProjectSelect } from "./project-call
 import { handlePromptAttachmentCancel } from "./prompt-attachment-callback-handler.js";
 import { handleQuestionCallback } from "./question-callback-handler.js";
 import { handleRecentSelect } from "./recent-callback-handler.js";
+import { handleSessionPanelCallback } from "./session-panel-callback-handler.js";
 import { handleRenameCancel } from "./rename-callback-handler.js";
 import { handleSearchCancel, isSearchCancel, observeSearchResultsTap } from "./search-interaction.js";
 import { handleSettingsCallback } from "./settings-callback-handler.js";
@@ -185,6 +186,10 @@ export function registerCallbackRouter(bot: Bot<Context>, deps: CallbackRouterDe
         handlers: [(ctx) => handleQuestionCallback(ctx, container)],
         errorScope: "question",
       },
+    ],
+    [
+      "panel",
+      { name: "panel", handlers: [(ctx) => handleSessionPanelCallback(ctx, botDeps)], errorScope: "interaction" },
     ],
     [
       "recent",

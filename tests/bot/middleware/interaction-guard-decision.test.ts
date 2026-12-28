@@ -310,6 +310,48 @@ describe("interaction guard", () => {
     expect(deps.interactionManager.getSnapshot()?.kind).toBe("permission");
   });
 
+
+  it("allows the panel command and panel callbacks while a session is busy", () => {
+    deps.foregroundSessionState.markBusy("session", "/repo");
+
+    const command = resolveInteractionGuardDecision(createContext({ text: "/panel" }), deps);
+    const select = resolveInteractionGuardDecision(
+      createContext({ callbackData: "panel:s:abc" }),
+      deps,
+    );
+    const refresh = resolveInteractionGuardDecision(
+      createContext({ callbackData: "panel:refresh" }),
+      deps,
+    );
+
+    expect(command.allow).toBe(true);
+    expect(select.allow).toBe(true);
+    expect(refresh.allow).toBe(true);
+  });
+
+  it("does not replace a permission prompt with a panel callback", () => {
+    deps.foregroundSessionState.markBusy("session", "/repo");
+    startInteractionForTest(deps.interactionManager, {
+      kind: "permission",
+      expectedInput: "callback",
+    });
+
+    const command = resolveInteractionGuardDecision(createContext({ text: "/panel" }), deps);
+    const select = resolveInteractionGuardDecision(
+      createContext({ callbackData: "panel:s:abc" }),
+      deps,
+    );
+    const refresh = resolveInteractionGuardDecision(
+      createContext({ callbackData: "panel:refresh" }),
+      deps,
+    );
+
+    expect(command.allow).toBe(false);
+    expect(select.allow).toBe(false);
+    expect(refresh.allow).toBe(false);
+    expect(deps.interactionManager.getSnapshot()?.kind).toBe("permission");
+  });
+
   it("allows rename cancel callback when rename expects text", () => {
     startInteractionForTest(deps.interactionManager, {
       kind: "rename",

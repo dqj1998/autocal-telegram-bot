@@ -13,6 +13,7 @@ import { openCommand } from "../commands/open-command.js";
 import { lsCommand } from "../commands/ls-command.js";
 import { sessionsCommand } from "../commands/sessions-command.js";
 import { recentCommand } from "../commands/recent-command.js";
+import { panelCommand } from "../commands/panel-command.js";
 import { messagesCommand } from "../commands/messages-command.js";
 import { newCommand } from "../commands/new-command.js";
 import { abortCommand } from "../commands/abort-command.js";
@@ -110,6 +111,7 @@ export function registerCommandRouter(bot: Bot<Context>, deps: CommandRouterDeps
   bot.command("ls", (ctx) => lsCommand(ctx, container));
   bot.command("sessions", (ctx) => sessionsCommand(ctx, container));
   bot.command("recent", (ctx) => recentCommand(ctx, container));
+  bot.command("panel", (ctx) => panelCommand(ctx, container));
   bot.command("messages", (ctx) => messagesCommand(ctx, container));
   bot.command("new", (ctx) => newCommand(ctx, botDeps));
   bot.command("abort", (ctx) => abortCommand(ctx, container));

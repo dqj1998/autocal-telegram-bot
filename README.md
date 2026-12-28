@@ -1,31 +1,73 @@
-# OpenCode Telegram Bot
+# AutoCal Telegram Bot
 
-[![npm version](https://img.shields.io/npm/v/@grinev/opencode-telegram-bot)](https://www.npmjs.com/package/@grinev/opencode-telegram-bot)
-[![npm downloads](https://img.shields.io/npm/dm/@grinev/opencode-telegram-bot)](https://www.npmjs.com/package/@grinev/opencode-telegram-bot)
-[![CI](https://github.com/grinev/opencode-telegram-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/grinev/opencode-telegram-bot/actions/workflows/ci.yml)
+[![CI](https://github.com/dqj1998/autocal-telegram-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/dqj1998/autocal-telegram-bot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.14-brightgreen)](https://nodejs.org)
-[![Follow updates](https://img.shields.io/badge/-Follow%20updates-333333?logo=x)](https://x.com/grin_rus)
-[![Community](https://img.shields.io/badge/Community-Telegram-26A5E4?logo=telegram&logoColor=white)](https://t.me/+Fj_IyKRi6-41MGUy)
 
-OpenCode Telegram Bot is a secure Telegram client for [OpenCode](https://opencode.ai) CLI that runs on your local machine.
+An independent Telegram client for [OpenCode](https://opencode.ai), derived from
+[OpenCode Telegram Bot](https://github.com/grinev/opencode-telegram-bot) by Ruslan Grinev and
+distributed under the MIT license. It adds a pinned active-sessions panel and an optional
+AutoCal coordinator mode.
 
-Run AI coding tasks, monitor progress, switch models, and manage sessions from your phone.
+> **Independent project:** this repository is not affiliated with or endorsed by the upstream
+> author. Upstream code remains under the MIT license; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-No open ports, no exposed APIs. The bot communicates with your local OpenCode server and the Telegram Bot API only.
+## What this fork adds
 
-Platforms: macOS, Windows, Linux
+- **Pinned active-sessions panel** — the bottom status row (`🗂`) or `/panel` opens one pinned
+  inline message showing running, idle, unread-reply, question and permission counts plus recent
+  sessions. Status changes edit the same message in place (debounced), session buttons use stable
+  IDs, and clicking a session switches to it without aborting the old one. `Refresh` reloads the
+  list; `Unpin & close` unpins and removes the panel. Permission and question prompts are never
+  replaced by the panel.
+- **Optional AutoCal mode** — a separate, explicitly approved entrypoint for working through an
+  AutoCal coordinator. The normal `npm start` workflow is unchanged.
+- **Session switching hardening** — stable recent-session callback tokens, accurate unread and
+  pending-request counts, busy-session picker safety, and a guard against replacing prompts while
+  a menu is being sent.
 
-Languages: English (`en`), العربية (`ar`), Deutsch (`de`), Español (`es`), Français (`fr`), Bahasa Indonesia (`id`), Italiano (`it`), 日本語 (`ja`), 한국어 (`ko`), Polski (`pl`), Português (Brasil) (`pt`), Русский (`ru`), Türkçe (`tr`), 简体中文 (`zh`)
+Telegram limitations for the pinned panel: the bot needs permission to pin a message in the chat
+(private chats normally allow it; groups require an administrator with `can_pin_messages`), the
+pinned bar shows a one-line preview, and Telegram cannot edit messages older than 48 hours — the bot
+recreates the panel in that case.
 
-<p align="center">
-  <img src="assets/screencast.gif" width="45%" alt="OpenCode Telegram Bot screencast" />
-</p>
+## AutoCal mode (optional)
 
-> Two tools I built help me keep this project moving:
->
-> - [Boardown](https://github.com/grinev/boardown) — a task board for planning work and tracking tasks in plain Markdown files.
-> - [Stepan](https://github.com/grinev/stepan) — a tool for defining and running repeatable, step-by-step development workflows.
+AutoCal mode runs from its own entrypoint and never changes the ordinary bot startup:
+
+```bash
+npm run build
+
+# Validate the gateway and persisted selection without starting Telegram polling
+npm run start:autocal -- --preflight-only /absolute/private/autocal-bot.json
+
+# Service continuation (configuration must also set "deploymentMode": "service")
+npm run start:autocal -- --service-approved /absolute/private/autocal-bot.json
+```
+
+The configuration is a private JSON file owned by an unprivileged POSIX account, mode `0600`
+(`stateDirectory` mode `0700`), for example:
+
+```json
+{
+  "coordinatorUrl": "http://127.0.0.1:49375",
+  "coordinatorToken": "<at least 32 characters>",
+  "projects": ["demo"],
+  "locale": "en",
+  "readOnly": true,
+  "botToken": "<separate Telegram bot token>",
+  "allowedUserId": 123456789,
+  "stateDirectory": "/absolute/private/autocal-bot-state"
+}
+```
+
+AutoCal mode supports `/projects`, `/sessions <existing-id>`, `/history`, `/status`, `/abort` and
+`/help`. `readOnly: true` disables prompts; writable bounded test mode additionally requires a
+one-shot `submissionPermit` and `--live-test-approved`, while service mode requires
+`"deploymentMode": "service"` and `--service-approved`. Sessions created in a per-run AutoCal
+sandbox cannot be attached from outside that sandbox. AutoCal mode is POSIX-only and expects the
+coordinator API from [AutoCal](https://github.com/dqj1998/AutoCal); it is not needed for normal
+OpenCode Telegram usage.
 
 ## Features
 
@@ -92,44 +134,23 @@ opencode serve
 
 ### 3. Install & Run
 
-The fastest way — run directly with `npx`:
+This repository is run from source:
 
 ```bash
-npx @grinev/opencode-telegram-bot@latest
+git clone https://github.com/dqj1998/autocal-telegram-bot.git
+cd autocal-telegram-bot
+npm install
+cp .env.example .env
+# Edit .env with your bot token, user ID, and model settings
+npm run build
+npm start
 ```
 
-> **Note:** This README tracks the `main` branch, which may include unreleased changes. The latest npm release may not include every feature described here yet. See [recent commits on `main`](https://github.com/grinev/opencode-telegram-bot/commits/main).
-
-> Quick start is for npm usage. You do not need to clone this repository. If you run this command from the source directory (repository root), it may fail with `opencode-telegram: not found`. To run from sources, use the [Development](#development) section.
-
-If required configuration is not supplied through process environment variables or an `.env` file, an interactive wizard will guide you through setup. It asks for interface language first, then your bot token, user ID, the OpenCode version (V1 or V2; V2 is offered on a first setup, a re-run offers the saved one), the OpenCode API URL (its default follows the version), and the OpenCode server credentials: the username, and a password that is optional for V1 and required for V2 (see [Old and New OpenCode Versions](#old-and-new-opencode-versions) for where to get it; on a re-run, Enter keeps the saved password). After that, you're ready to go. Open your bot in Telegram and start sending tasks.
-
-#### Alternative: Global Install
-
-```bash
-npm install -g @grinev/opencode-telegram-bot
-opencode-telegram start
-```
-
-`start` runs in the foreground by default. This is the recommended mode for `systemd`, Docker, local debugging, and other external process managers.
-
-To run the bot in the built-in background mode instead:
-
-```bash
-opencode-telegram start --daemon
-opencode-telegram status
-opencode-telegram stop
-```
-
-> Built-in daemon mode is intended for standalone npm installs without an external supervisor. For `systemd`, `pm2`, or Docker, keep using `opencode-telegram start` without `--daemon`.
+If required configuration is not supplied through process environment variables or an `.env`
+file, the interactive setup wizard guides you through bot token, user ID, OpenCode version/API
+URL and credentials. Open your bot in Telegram and start sending tasks.
 
 For Linux `systemd` setup, see [`docs/LINUX_SYSTEMD_SETUP.md`](./docs/LINUX_SYSTEMD_SETUP.md).
-
-To reconfigure at any time:
-
-```bash
-opencode-telegram config
-```
 
 ## Supported Platforms
 
@@ -528,8 +549,8 @@ Since the bot runs locally on your machine and connects to your local OpenCode s
 ### Running from Source
 
 ```bash
-git clone https://github.com/grinev/opencode-telegram-bot.git
-cd opencode-telegram-bot
+git clone https://github.com/dqj1998/autocal-telegram-bot.git
+cd autocal-telegram-bot
 npm install
 cp .env.example .env
 # Edit .env with your bot token, user ID, and model settings
@@ -546,25 +567,13 @@ npm run dev
 The bot can also be run as a container using Docker and Docker Compose. The image contains **only the Telegram bot**. OpenCode stays on the host and must already be running before you start the container (`opencode serve --port 4096` on V1; for V2 see below). `/opencode_start` and `/opencode_stop` do not work from inside the container.
 
 ```bash
-git clone https://github.com/grinev/opencode-telegram-bot.git
-cd opencode-telegram-bot
+git clone https://github.com/dqj1998/autocal-telegram-bot.git
+cd autocal-telegram-bot
 cp .env.example .env
 # Edit .env with your bot token, user ID, and model settings
 ```
 
 `.env` stays on the host. It is injected at runtime and is not copied into the image.
-
-#### Published container images
-
-Official container images are published to GitHub Container Registry at `ghcr.io/grinev/opencode-telegram-bot` for `linux/amd64` and `linux/arm64`. Download the latest stable image with:
-
-```bash
-docker pull ghcr.io/grinev/opencode-telegram-bot:latest
-```
-
-To use a specific published release, replace `latest` with its version number (without the `v` prefix). Release candidates use their exact version tag, such as `0.27.0-rc.1`, and do not update `latest`. The Docker Compose commands below build the image locally instead of using the published image.
-
-WAV-to-MP3 conversion uses the [LAME](https://lame.sourceforge.io/) encoder through `@breezystack/lamejs` (LGPL-3.0). The image includes its notice, the GPL and LGPL texts, and the [exact encoder source](https://codeload.github.com/gideonstele/lamejs/tar.gz/1fb0ef5fa177413107e2e107d054a9b994e3f79c) under `/app/licenses/lamejs/`.
 
 **Linux** (OpenCode on the host at `127.0.0.1:4096`):
 
@@ -664,16 +673,18 @@ Please follow commit and release note conventions in [CONTRIBUTING.md](CONTRIBUT
 
 ## Community
 
-Have questions, want to share your experience using the bot, or have an idea for a feature? Join the [Telegram group](https://t.me/+Fj_IyKRi6-41MGUy) for announcements and discussions, or start a thread in [GitHub Discussions](https://github.com/grinev/opencode-telegram-bot/discussions).
+Open an issue or discussion in this repository:
+https://github.com/dqj1998/autocal-telegram-bot
+
+For upstream project news and the original project, see
+https://github.com/grinev/opencode-telegram-bot.
 
 ## Support
 
-This project is free and open source. Development and testing run on paid AI model subscriptions, and donations go directly toward those.
-
-If you find this bot useful, you can support it here: [Donate](https://donate.trybit.com/D9J1UVKT)
-
-Any amount helps — thank you!
+This repository is maintained independently. Please report issues in
+[this repository's issue tracker](https://github.com/dqj1998/autocal-telegram-bot/issues).
 
 ## License
 
-[MIT](LICENSE) © Ruslan Grinev
+[MIT](LICENSE) © 2026 Ruslan Grinev (upstream OpenCode Telegram Bot) and dqj1998 (this derivative).
+See [NOTICE](NOTICE) for attribution details.

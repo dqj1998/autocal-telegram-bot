@@ -117,6 +117,12 @@ export class SessionCountsManager {
     return this.counts ? { ...this.counts } : null;
   }
 
+  /** The current visible status of a tracked session, or null when it is not in the snapshot. */
+  getStatus(sessionId: string): RecentStatus | null {
+    const tracked = this.sessions?.get(sessionId);
+    return tracked ? visibleStatus(tracked) : null;
+  }
+
   private resolveListedSessionId(eventSessionId: string): string | null {
     if (!this.sessions) {
       return null;

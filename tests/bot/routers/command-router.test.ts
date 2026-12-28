@@ -46,6 +46,7 @@ describe("bot/routers/command-router", () => {
       "ls",
       "sessions",
       "recent",
+      "panel",
       "messages",
       "new",
       "abort",

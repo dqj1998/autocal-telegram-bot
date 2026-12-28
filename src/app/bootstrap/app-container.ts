@@ -23,6 +23,7 @@ import { RenameManager } from "../managers/rename-manager.js";
 import { TaskCreationManager } from "../managers/scheduled-task-creation-manager.js";
 import { SummaryAggregator } from "../managers/summary-aggregation-manager.js";
 import { SessionCountsManager } from "../managers/session-counts-manager.js";
+import { SessionPanelService } from "../../bot/services/session-panel-service.js";
 import { GoalService } from "../services/goal-service.js";
 import { HealthServer } from "../services/health-server-service.js";
 import { ManualCompactionService } from "../services/manual-compaction-service.js";
@@ -59,6 +60,7 @@ export interface AppContainer {
   readonly renameManager: RenameManager;
   readonly scheduledTaskRuntime: ScheduledTaskRuntime;
   readonly sessionCounts: SessionCountsManager;
+  readonly sessionPanel: SessionPanelService;
   readonly summaryAggregator: SummaryAggregator;
   readonly taskCreationManager: TaskCreationManager;
 
@@ -105,6 +107,7 @@ export function createAppContainer(): AppContainer {
   const interactionManager = new InteractionManager();
   const opencodeReadyLifecycle = new OpencodeReadyLifecycle();
   const sessionCounts = new SessionCountsManager();
+  const sessionPanel = new SessionPanelService(sessionCounts);
   const summaryAggregator = new SummaryAggregator();
 
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -143,6 +146,7 @@ export function createAppContainer(): AppContainer {
     renameManager: new RenameManager(interactionManager),
     scheduledTaskRuntime: new ScheduledTaskRuntime(foregroundSessionState),
     sessionCounts,
+    sessionPanel,
     summaryAggregator,
     taskCreationManager: new TaskCreationManager(interactionManager),
 

@@ -72,6 +72,7 @@ export type EventSubscriptionServiceDeps = Pick<
   | "renameManager"
   | "scheduledTaskRuntime"
   | "sessionCounts"
+  | "sessionPanel"
   | "sessionMetricsManager"
   | "summaryAggregator"
 > & Partial<Pick<AppContainer, "manualCompaction">>;
@@ -145,6 +146,7 @@ class EventSubscriptionService implements BotEventSubscriptionService {
   setTelegramContext(bot: Bot<Context> | null, chatId: number | null): void {
     this.botInstance = bot;
     this.chatIdInstance = chatId;
+    this.deps.sessionPanel.setTelegramContext(bot?.api ?? null, chatId);
     this.syncSessionCounts();
   }
 
@@ -154,6 +156,7 @@ class EventSubscriptionService implements BotEventSubscriptionService {
    */
   private syncSessionCounts(): void {
     this.deps.keyboardManager.updateSessionCounts(this.deps.sessionCounts.getCounts());
+    this.deps.sessionPanel.scheduleRefresh();
   }
 
   clearRuntimeState = (reason: string): void => {

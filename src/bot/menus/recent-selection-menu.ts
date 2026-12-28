@@ -2,12 +2,13 @@ import { createHash } from "node:crypto";
 import { InlineKeyboard } from "grammy";
 import { getProjectFolderName } from "./project-selection-menu.js";
 import { resolveProjectName } from "./project-name.js";
-import type { RecentSession, RecentStatus } from "../../app/services/recent-sessions-service.js";
+import type { RecentStatus } from "../../app/services/recent-sessions-service.js";
 import { t } from "../../i18n/index.js";
 import { formatSessionTitle } from "../../app/formatters/session-title-formatter.js";
 
 export const RECENT_CALLBACK_PREFIX = "recent:";
-const CALLBACK_DATA_MAX_BYTES = 64;
+// Shared tokens also appear under `panel:s:<token>`; keep them short enough for either button.
+const SESSION_TOKEN_MAX_BYTES = 56;
 const GLYPHS: Record<RecentStatus, string> = {
   running: "⏳", idle: "○", question: "❓", permission: "🔐", unread: "🔔",
 };
@@ -56,7 +57,7 @@ function projectLabels(names: string[]): string[] {
   });
 }
 
-function projectNames(rows: RecentSession[]): string[] {
+function projectNames(rows: RecentMenuRow[]): string[] {
   const directories = [...new Set(rows.map(({ session }) => session.directory))];
   const names = new Map(
     directories.map((directory) => [directory, resolveProjectName(directory, directories)]),
@@ -71,7 +72,7 @@ export interface RecentCallbackTarget {
 
 /** A stable callback token for a session, not its row number, so a refreshed menu never redirects an old button. */
 export function getRecentCallbackToken(sessionId: string): string {
-  if (Buffer.byteLength(`${RECENT_CALLBACK_PREFIX}${sessionId}`, "utf8") <= CALLBACK_DATA_MAX_BYTES) {
+  if (Buffer.byteLength(sessionId, "utf8") <= SESSION_TOKEN_MAX_BYTES) {
     return sessionId;
   }
 
@@ -79,7 +80,44 @@ export function getRecentCallbackToken(sessionId: string): string {
   return `h:${digest}`;
 }
 
-export function buildRecentTargets(rows: RecentSession[]): Record<string, RecentCallbackTarget> {
+export interface RecentMenuRow {
+  session: {
+    id: string;
+    directory: string;
+    title: string;
+  };
+  status: RecentStatus;
+}
+
+export interface RecentSessionLabel {
+  sessionId: string;
+  label: string;
+}
+
+export function buildRecentSessionLabels(
+  rows: RecentMenuRow[],
+  currentSessionId?: string,
+): RecentSessionLabel[] {
+  const names = projectLabels(projectNames(rows));
+  return rows.map(({ session, status }, index) => {
+    const project = names[index] ?? "";
+    const current = currentSessionId === session.id ? "▶ " : "";
+    const prefix = `${current}${GLYPHS[status]} [${project}] `;
+    const available = Math.max(0, 64 - [...prefix].length);
+    const displayTitle = formatSessionTitle(session.title);
+    const title = [...displayTitle];
+    const trimmed = title.length > available
+      ? `${title.slice(0, Math.max(0, available - 1)).join("")}…`
+      : displayTitle;
+    return { sessionId: session.id, label: `${prefix}${trimmed}` };
+  });
+}
+
+export function buildRecentLegend(): string {
+  return `⏳ ${t("recent.running")} · ○ ${t("recent.idle")} · 🔔 ${t("recent.status.unread")} · ❓ ${t("recent.question")} · 🔐 ${t("recent.permission")}`;
+}
+
+export function buildRecentTargets(rows: RecentMenuRow[]): Record<string, RecentCallbackTarget> {
   const targets: Record<string, RecentCallbackTarget> = {};
   for (const { session } of rows) {
     targets[getRecentCallbackToken(session.id)] = {
@@ -91,25 +129,15 @@ export function buildRecentTargets(rows: RecentSession[]): Record<string, Recent
 }
 
 export function buildRecentMenu(
-  rows: RecentSession[],
+  rows: RecentMenuRow[],
   currentSessionId?: string,
 ): { text: string; keyboard: InlineKeyboard } {
   const keyboard = new InlineKeyboard();
-  const names = projectLabels(projectNames(rows));
-  rows.forEach(({ session, status }, index) => {
-    const project = names[index] ?? "";
-    const current = currentSessionId === session.id ? "▶ " : "";
-    const prefix = `${current}${GLYPHS[status]} [${project}] `;
-    const available = Math.max(0, 64 - [...prefix].length);
-    const displayTitle = formatSessionTitle(session.title);
-    const title = [...displayTitle];
-    const trimmed = title.length > available
-      ? `${title.slice(0, Math.max(0, available - 1)).join("")}…`
-      : displayTitle;
-    keyboard.text(`${prefix}${trimmed}`, `${RECENT_CALLBACK_PREFIX}${getRecentCallbackToken(session.id)}`).row();
-  });
+  for (const { sessionId, label } of buildRecentSessionLabels(rows, currentSessionId)) {
+    keyboard.text(label, `${RECENT_CALLBACK_PREFIX}${getRecentCallbackToken(sessionId)}`).row();
+  }
   return {
-    text: [t("recent.heading"), "", `⏳ ${t("recent.running")} · ○ ${t("recent.idle")} · 🔔 ${t("recent.status.unread")} · ❓ ${t("recent.question")} · 🔐 ${t("recent.permission")}`].join("\n"),
+    text: [t("recent.heading"), "", buildRecentLegend()].join("\n"),
     keyboard,
   };
 }

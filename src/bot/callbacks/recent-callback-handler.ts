@@ -26,6 +26,66 @@ export type RecentSelectDeps = SessionSelectDeps &
     | "sessionCounts"
   >;
 
+export type RecentTargetSelectionResult = "selected" | "inactive" | "filtered" | "error";
+
+/** Switches to a session picked from the Recent menu or the pinned panel. */
+export async function selectRecentTarget(
+  ctx: Context,
+  deps: RecentSelectDeps,
+  target: RecentCallbackTarget,
+  options: { deleteCallbackMessage: boolean },
+): Promise<RecentTargetSelectionResult> {
+  const { sessionId, directory } = target;
+  const previousProject = getCurrentProject();
+  try {
+    const { data: session, error } = await opencodeClient.session.get({ sessionID: sessionId, directory });
+    if (error || session?.id !== sessionId || session.parentID) {
+      return "inactive";
+    }
+    if (!isProjectFolderAllowed(session.directory)) {
+      return "filtered";
+    }
+    if (session.directory !== directory) {
+      return "inactive";
+    }
+
+    recentPickerHold.release("selected");
+    const currentSession = getCurrentSession();
+    if (currentSession && currentSession.id !== sessionId) {
+      try {
+        await detachForSessionSwitch(currentSession, deps);
+      } catch (error) {
+        logger.error(`[Recent] Failed to release the current session before switching:`, error);
+        deps.resetInteractions("recent_switch_error");
+        await failure(ctx, "sessions.select_error");
+        return "error";
+      }
+    }
+
+    if (getCurrentProject()?.worktree !== directory) {
+      const project = { id: session.projectID, worktree: directory, name: directory };
+      await switchToProject(ctx, project, "recent_project_switched", {
+        ...deps,
+        presentation: createProjectSwitchPresentation(deps),
+      });
+    }
+    await selectSessionById(ctx, deps, sessionId, {
+      source: "menu", deleteCallbackMessage: options.deleteCallbackMessage,
+      removeCallbackReplyMarkup: false,
+      postSelectAction: "preview", resolvedSession: session,
+    });
+    return "selected";
+  } catch (error) {
+    deps.resetInteractions("recent_select_error");
+    logger.error(`[Recent] Failed to select session ${sessionId} in ${directory}:`, error);
+    await failure(ctx, "sessions.select_error");
+    if (ctx.chat && getCurrentProject()?.worktree !== previousProject?.worktree) {
+      await deps.keyboardManager.sendKeyboardUpdate(ctx.chat.id);
+    }
+    return "error";
+  }
+}
+
 export async function handleRecentSelect(ctx: Context, deps: RecentSelectDeps): Promise<boolean> {
   const data = ctx.callbackQuery?.data;
   if (!data?.startsWith(RECENT_CALLBACK_PREFIX)) return false;
@@ -49,53 +109,13 @@ export async function handleRecentSelect(ctx: Context, deps: RecentSelectDeps): 
     return true;
   }
 
-  const previousProject = getCurrentProject();
-  try {
-    const { data: session, error } = await opencodeClient.session.get({ sessionID: sessionId, directory });
-    if (error || session?.id !== sessionId || session.parentID) {
-      await ctx.answerCallbackQuery({ text: t("inline.inactive_callback"), show_alert: true });
-      return true;
-    }
-    if (!isProjectFolderAllowed(session.directory)) {
-      await alert(ctx, "projects.folder_filtered");
-      return true;
-    }
-    if (session.directory !== directory) {
-      await alert(ctx, "inline.inactive_callback");
-      return true;
-    }
-
-    recentPickerHold.release("selected");
-    const currentSession = getCurrentSession();
-    if (currentSession && currentSession.id !== sessionId) {
-      try {
-        await detachForSessionSwitch(currentSession, deps);
-      } catch (error) {
-        logger.error(`[Recent] Failed to release the current session before switching:`, error);
-        deps.resetInteractions("recent_switch_error");
-        await failure(ctx, "sessions.select_error");
-        return true;
-      }
-    }
-
-    if (getCurrentProject()?.worktree !== directory) {
-      const project = { id: session.projectID, worktree: directory, name: directory };
-      await switchToProject(ctx, project, "recent_project_switched", {
-        ...deps,
-        presentation: createProjectSwitchPresentation(deps),
-      });
-    }
-    await selectSessionById(ctx, deps, sessionId, {
-      source: "menu", deleteCallbackMessage: true, removeCallbackReplyMarkup: false,
-      postSelectAction: "preview", resolvedSession: session,
-    });
-  } catch (error) {
-    deps.resetInteractions("recent_select_error");
-    logger.error(`[Recent] Failed to select session ${sessionId} in ${directory}:`, error);
-    await failure(ctx, "sessions.select_error");
-    if (ctx.chat && getCurrentProject()?.worktree !== previousProject?.worktree) {
-      await deps.keyboardManager.sendKeyboardUpdate(ctx.chat.id);
-    }
+  const result = await selectRecentTarget(ctx, deps, { sessionId, directory }, {
+    deleteCallbackMessage: true,
+  });
+  if (result === "inactive") {
+    await ctx.answerCallbackQuery({ text: t("inline.inactive_callback"), show_alert: true });
+  } else if (result === "filtered") {
+    await alert(ctx, "projects.folder_filtered");
   }
   return true;
 }

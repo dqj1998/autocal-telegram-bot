@@ -1,7 +1,7 @@
 {
-  "name": "@grinev/opencode-telegram-bot",
-  "version": "0.32.1",
-  "description": "Telegram bot client for OpenCode to run and monitor coding tasks from chat.",
+  "name": "autocal-telegram-bot",
+  "version": "0.1.0",
+  "description": "Telegram bot client for OpenCode with a pinned active-sessions panel and optional AutoCal mode.",
   "type": "module",
   "main": "./dist/index.js",
   "bin": {
@@ -32,11 +32,12 @@
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "start:autocal": "node dist/autocal/start.js"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/grinev/opencode-telegram-bot.git"
+    "url": "git+https://github.com/dqj1998/autocal-telegram-bot.git"
   },
   "keywords": [
     "opencode",
@@ -44,14 +45,16 @@
     "telegram-bot",
     "grammy",
     "developer-tools",
-    "cli"
+    "cli",
+    "autocal",
+    "session-panel"
   ],
-  "author": "grinev",
+  "author": "dqj1998",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/grinev/opencode-telegram-bot/issues"
+    "url": "https://github.com/dqj1998/autocal-telegram-bot/issues"
   },
-  "homepage": "https://github.com/grinev/opencode-telegram-bot#readme",
+  "homepage": "https://github.com/dqj1998/autocal-telegram-bot#readme",
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
     "@google-cloud/text-to-speech": "^6.4.0",

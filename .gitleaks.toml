@@ -1,0 +1,12 @@
+# Upstream test fixtures and public Edge TTS client constants are intentionally committed.
+title = "autocal-telegram-bot gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Upstream test-only TLS key and public Edge TTS client token"
+paths = [
+  '''e2e/forward-proxy-test-only\.key''',
+  '''src/app/services/edge-tts(?:-drm)?\.ts''',
+]

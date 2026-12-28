@@ -212,5 +212,4 @@ describe("/recent and picker", () => {
     expect(ctx.api.deleteMessage).toHaveBeenCalledWith(1, 20);
     expect(deps.sessionCounts.getCounts()).toBeNull();
   });
-  });
 });

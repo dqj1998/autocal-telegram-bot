@@ -8,6 +8,7 @@ import type {
   PromptQueueMode,
   ResponseStreamingMode,
   ScheduledTaskSessionIgnoreInfo,
+  SessionPanelState,
   SessionReplyReadState,
   Settings,
   TodoSnapshotInfo,
@@ -50,6 +51,18 @@ function cloneSessionReplyReadState(
           }),
         },
       ]),
+    ),
+  };
+}
+
+function cloneSessionPanelState(state: SessionPanelState | undefined): SessionPanelState | undefined {
+  if (!state) return undefined;
+  return {
+    chatId: state.chatId,
+    messageId: state.messageId,
+    rows: state.rows.map((row) => ({ ...row })),
+    targets: Object.fromEntries(
+      Object.entries(state.targets ?? {}).map(([token, target]) => [token, { ...target }]),
     ),
   };
 }
@@ -422,6 +435,15 @@ export function getSessionReplyReadState(): SessionReplyReadState | undefined {
 export function setSessionReplyReadState(state: SessionReplyReadState, confirmed = false): Promise<void> {
   currentSettings.sessionReplyReadState = cloneSessionReplyReadState(state);
   return writeSettingsFile(currentSettings, confirmed);
+}
+
+export function getSessionPanelState(): SessionPanelState | undefined {
+  return cloneSessionPanelState(currentSettings.sessionPanel);
+}
+
+export function setSessionPanelState(state: SessionPanelState | undefined): Promise<void> {
+  currentSettings.sessionPanel = cloneSessionPanelState(state);
+  return writeSettingsFile(currentSettings);
 }
 
 export function __resetSettingsForTests(): void {

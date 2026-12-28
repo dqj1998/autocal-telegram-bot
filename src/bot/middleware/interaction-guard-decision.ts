@@ -223,13 +223,15 @@ export function resolveInteractionGuardDecision(
     state.metadata.menuKind === "recent";
   const sessionSummaryPress = isSessionSummaryButtonPress(ctx);
   const recentCommand = command === "/recent";
+  const panelCommand = command === "/panel";
+  const panelCallback = callbackData?.startsWith("panel:") === true;
   const recentCallback =
     callbackData?.startsWith("recent:") === true ||
     callbackData === `${INLINE_MENU_CANCEL_PREFIX}recent`;
 
   // The status button and the Recent picker are the one-tap switch path. They
   // may run while a session is busy, but must not replace an approval or poll.
-  if (sessionSummaryPress || recentCommand || recentCallback) {
+  if (sessionSummaryPress || recentCommand || panelCommand || panelCallback || recentCallback) {
     if (!state || recentInline) {
       return createAllowDecision(inputType, state, command, isBusy);
     }

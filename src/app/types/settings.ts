@@ -53,6 +53,28 @@ export interface TodoSnapshotInfo {
   total: number;
 }
 
+
+/** Snapshot of one session row shown in the pinned status panel. */
+export interface SessionPanelRowState {
+  sessionId: string;
+  directory: string;
+  title: string;
+  status: "question" | "permission" | "running" | "unread" | "idle";
+}
+
+export interface SessionPanelTargetState {
+  sessionId: string;
+  directory: string;
+}
+
+/** The single pinned status panel message and the buttons it currently carries. */
+export interface SessionPanelState {
+  chatId: number;
+  messageId: number;
+  rows: SessionPanelRowState[];
+  targets: Record<string, SessionPanelTargetState>;
+}
+
 export interface Settings {
   currentProject?: ProjectInfo | undefined;
   currentSession?: SessionInfo | undefined;
@@ -75,4 +97,5 @@ export interface Settings {
   scheduledTaskSessionIgnores?: ScheduledTaskSessionIgnoreInfo[] | undefined;
   sessionReplyReadState?: SessionReplyReadState | undefined;
   lastTodoSnapshot?: TodoSnapshotInfo | undefined;
+  sessionPanel?: SessionPanelState | undefined;
 }

@@ -3,7 +3,11 @@
 ## 1. Install and configure the bot
 
 ```bash
-npm install -g @grinev/opencode-telegram-bot@latest
+git clone https://github.com/dqj1998/autocal-telegram-bot.git
+cd autocal-telegram-bot
+npm install
+npm run build
+npm link
 opencode-telegram config
 ```
 

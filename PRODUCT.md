@@ -27,6 +27,22 @@ No public inbound ports are required for normal usage.
 
 ## Functional Requirements
 
+### Pinned active-sessions panel
+
+- The bottom keyboard status row (`🗂 ...`) opens or refreshes one pinned inline status panel; `/panel` does the same.
+- The panel summarizes running, idle, unread-reply, question and permission sessions and lists recent root sessions with stable session tokens.
+- Status changes edit the existing panel message in place after a debounce, without sending a new chat bubble. Session buttons switch to that session (detaching the previous session without aborting it), `Refresh` reloads recent sessions, and `Unpin & close` unpins and removes the panel.
+- The panel never replaces an active permission or question prompt. It is recreated when Telegram refuses to edit an expired message, and persists its message/targets across restarts when the settings store is available.
+- Telegram's pinned bar shows a one-line preview; editing messages older than 48 hours is unsupported, and group chats require pin permission.
+
+### AutoCal mode (optional, separate entrypoint)
+
+- `src/autocal/start.ts` is an opt-in entrypoint using an owned private JSON configuration (`0600`) and state directory (`0700`) on an unprivileged POSIX account. Ordinary `npm start` is unchanged.
+- The project-pinned loopback client authenticates to a running AutoCal coordinator, preserves session IDs, rejects redirects, and never retries ambiguous submissions or falls back to a direct executor.
+- `--preflight-only` validates coordinator readiness and persisted selection without Telegram API calls. `readOnly: true` disables prompts. Bounded writable mode requires a one-shot `submissionPermit` and `--live-test-approved`; service mode requires `deploymentMode: "service"` and `--service-approved`.
+- Supported commands: `/projects`, `/sessions <existing-id>`, `/history`, `/status`, `/abort`, `/help`. Sessions from per-run AutoCal sandboxes are refused when attached outside their registered project directory.
+- Credentials are never logged; startup requires a separate bot token and explicit allowed user ID. No public feature depends on AutoCal mode.
+
 ### OpenCode server management
 
 - Works with OpenCode V1 and OpenCode V2 servers; the API version is set in configuration (`OPENCODE_SERVER_VERSION`, default V1) and a server of the other version is reported in the log
