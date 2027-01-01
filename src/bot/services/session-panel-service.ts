@@ -76,8 +76,9 @@ export class SessionPanelService {
   private chatId: number | null = null;
   private state: SessionPanelState | null | undefined;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
-  private refreshInFlight = false;
+  private refreshInFlight: Promise<void> | null = null;
   private refreshPending = false;
+  private pinOnNextRefresh = false;
 
   constructor(private readonly sessionCounts: SessionCountsManager) {}
 
@@ -228,13 +229,33 @@ export class SessionPanelService {
       const counts = deps.sessionCounts.recordRows(rows);
       deps.keyboardManager.updateSessionCounts(counts);
       const previous = this.getState();
+      const previousPanel =
+        previous && previous.chatId === chatId && previous.messageId > 0 ? previous : null;
       const next = this.nextState(chatId, previous, rows);
-      const applied = await this.editOrCreate(ctx.api, chatId, next, {
+      // An explicit open (reply-keyboard button or /panel) posts the panel at
+      // the bottom of the chat so the session list is visible even if the old
+      // message was unpinned and left far up the history.
+      const target = previousPanel ? { ...next, messageId: 0 } : next;
+      const applied = await this.editOrCreate(ctx.api, chatId, target, {
         pinOnEdit: true,
         pinOnCreate: true,
       });
       if (applied) {
         this.saveState(applied);
+        if (previousPanel && previousPanel.messageId !== applied.messageId) {
+          await ctx.api.unpinChatMessage(chatId, previousPanel.messageId).catch((error) => {
+            logger.debug(
+              `[SessionPanel] Could not unpin the old panel ${chatId}/${previousPanel.messageId}:`,
+              error,
+            );
+          });
+          await ctx.api.deleteMessage(chatId, previousPanel.messageId).catch((error) => {
+            logger.debug(
+              `[SessionPanel] Could not delete the old panel ${chatId}/${previousPanel.messageId}:`,
+              error,
+            );
+          });
+        }
       }
     } catch (error) {
       logger.error("[SessionPanel] Failed to open the status panel:", error);
@@ -248,23 +269,41 @@ export class SessionPanelService {
     this.api = ctx.api;
     this.chatId = chatId;
 
-    try {
-      const rows = await loadRecentSessions(config.bot.sessionsListLimit);
-      if (this.hasOtherInteraction(deps)) return;
+    this.clearRefreshTimer();
+    // A manual refresh must read fresh data after any background edit finishes, so
+    // the older cached edit can never land on top of the refreshed panel.
+    if (this.refreshInFlight) await this.refreshInFlight;
+    this.clearRefreshTimer();
 
-      const counts = deps.sessionCounts.recordRows(rows);
-      deps.keyboardManager.updateSessionCounts(counts);
-      const previous = this.getState();
-      if (!previous || previous.chatId !== chatId) return;
-      const next = this.nextState(chatId, previous, rows);
-      const applied = await this.editOrCreate(ctx.api, chatId, next, {
-        pinOnEdit: true,
-        pinOnCreate: true,
-      });
-      if (applied) this.saveState(applied);
-    } catch (error) {
-      logger.error("[SessionPanel] Failed to refresh the status panel:", error);
-    }
+    await this.runRefresh(async () => {
+      try {
+        const rows = await loadRecentSessions(config.bot.sessionsListLimit);
+        const counts = deps.sessionCounts.recordRows(rows);
+        deps.keyboardManager.updateSessionCounts(counts);
+        const previous = this.getState();
+        if (!previous || previous.chatId !== chatId) return;
+        const next = this.nextState(chatId, previous, rows);
+        const applied = await this.editOrCreate(ctx.api, chatId, next, {
+          pinOnEdit: true,
+          pinOnCreate: true,
+        });
+        if (applied) this.saveState(applied);
+      } catch (error) {
+        logger.error("[SessionPanel] Failed to refresh the status panel:", error);
+      }
+    });
+  }
+
+  private runRefresh(task: () => Promise<void>): Promise<void> {
+    const run = task().finally(() => {
+      if (this.refreshInFlight === run) this.refreshInFlight = null;
+      if (this.refreshPending) {
+        this.refreshPending = false;
+        this.scheduleRefresh();
+      }
+    });
+    this.refreshInFlight = run;
+    return run;
   }
 
   private async refreshFromCache(): Promise<void> {
@@ -275,27 +314,27 @@ export class SessionPanelService {
       return;
     }
 
-    this.refreshInFlight = true;
-    try {
-      const applied = await this.editOrCreate(this.api, state.chatId, state, {
-        pinOnEdit: false,
-        pinOnCreate: true,
-      });
-      if (applied && applied.messageId !== state.messageId) {
-        this.saveState(applied);
+    await this.runRefresh(async () => {
+      const current = this.getState();
+      if (!current || !this.api || this.chatId === null || current.chatId !== this.chatId) return;
+      try {
+        const pinOnEdit = this.pinOnNextRefresh;
+        this.pinOnNextRefresh = false;
+        const applied = await this.editOrCreate(this.api, current.chatId, current, {
+          pinOnEdit,
+          pinOnCreate: true,
+        });
+        if (applied && applied.messageId !== current.messageId) {
+          this.saveState(applied);
+        }
+      } catch (error) {
+        logger.debug("[SessionPanel] Background refresh failed:", error);
       }
-    } catch (error) {
-      logger.debug("[SessionPanel] Background refresh failed:", error);
-    } finally {
-      this.refreshInFlight = false;
-      if (this.refreshPending) {
-        this.refreshPending = false;
-        this.scheduleRefresh();
-      }
-    }
+    });
   }
 
-  scheduleRefresh(): void {
+  scheduleRefresh(options?: { pin?: boolean }): void {
+    if (options?.pin) this.pinOnNextRefresh = true;
     if (!this.getState() || !this.api || this.chatId === null) return;
     if (this.refreshTimer) return;
     this.refreshTimer = setTimeout(() => {
@@ -311,6 +350,7 @@ export class SessionPanelService {
       this.refreshTimer = null;
     }
     this.refreshPending = false;
+    this.pinOnNextRefresh = false;
   }
 
   async close(ctx: Context): Promise<void> {
@@ -332,7 +372,8 @@ export class SessionPanelService {
 
   resetForTests(): void {
     this.clearRefreshTimer();
-    this.refreshInFlight = false;
+    this.refreshInFlight = null;
+    this.pinOnNextRefresh = false;
     this.state = undefined;
     this.api = null;
     this.chatId = null;

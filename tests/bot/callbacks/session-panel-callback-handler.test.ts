@@ -95,6 +95,31 @@ describe("session panel callbacks", () => {
     expect(deps.sessionPanel.getState()?.messageId).toBe(55);
   });
 
+  it("re-pins the panel when a session is selected from an unpinned panel", async () => {
+    vi.useFakeTimers();
+    try {
+      const deps = createTestAppContainer();
+      const ctx = await openTestPanel(deps);
+      mocked.get.mockResolvedValue({
+        data: { id: "a", projectID: "project", directory: "/repo", time: { updated: 10 } },
+        error: null,
+      });
+      ctx.api.pinChatMessage.mockClear();
+      const callback = callbackContext("panel:s:a");
+      callback.api = ctx.api;
+      const { handleSessionPanelCallback } = await import(
+        "../../../src/bot/callbacks/session-panel-callback-handler.js"
+      );
+
+      await handleSessionPanelCallback(callback, { ...deps, bot: {} } as never);
+      await vi.advanceTimersByTimeAsync(800);
+
+      expect(ctx.api.pinChatMessage).toHaveBeenCalledWith(1, 55, { disable_notification: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rejects a stale panel message", async () => {
     const deps = createTestAppContainer();
     await openTestPanel(deps);

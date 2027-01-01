@@ -68,7 +68,9 @@ export async function handleSessionPanelCallback(
     } else if (result === "filtered") {
       await alert(ctx, "projects.folder_filtered");
     } else if (result === "selected") {
-      deps.sessionPanel.scheduleRefresh();
+      // A session pick is a user action on the panel: restore the pin if the
+      // message was unpinned in Telegram, so the list stays visible.
+      deps.sessionPanel.scheduleRefresh({ pin: true });
     }
     return true;
   }

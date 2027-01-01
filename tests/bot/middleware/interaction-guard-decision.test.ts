@@ -329,7 +329,7 @@ describe("interaction guard", () => {
     expect(refresh.allow).toBe(true);
   });
 
-  it("does not replace a permission prompt with a panel callback", () => {
+  it("keeps panel refresh and close usable while a permission prompt is active", () => {
     deps.foregroundSessionState.markBusy("session", "/repo");
     startInteractionForTest(deps.interactionManager, {
       kind: "permission",
@@ -345,10 +345,15 @@ describe("interaction guard", () => {
       createContext({ callbackData: "panel:refresh" }),
       deps,
     );
+    const close = resolveInteractionGuardDecision(
+      createContext({ callbackData: "panel:close" }),
+      deps,
+    );
 
     expect(command.allow).toBe(false);
     expect(select.allow).toBe(false);
-    expect(refresh.allow).toBe(false);
+    expect(refresh.allow).toBe(true);
+    expect(close.allow).toBe(true);
     expect(deps.interactionManager.getSnapshot()?.kind).toBe("permission");
   });
 

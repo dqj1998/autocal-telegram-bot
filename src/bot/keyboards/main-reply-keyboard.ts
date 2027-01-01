@@ -85,7 +85,7 @@ export function createMainKeyboard(
   // The session summary is the one-tap entry to the Recent picker.
   keyboard.text(formatSessionSummaryButtonLabel(sessionCounts)).row();
 
-  return keyboard.resized().persistent();
+  return keyboard.resized();
 }
 
 /**
@@ -101,7 +101,7 @@ export function createAgentKeyboard(currentAgent: string): Keyboard {
   // Single button with current agent
   keyboard.text(displayName).row();
 
-  return keyboard.resized().persistent();
+  return keyboard.resized();
 }
 
 /**

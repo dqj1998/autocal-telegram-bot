@@ -46,7 +46,7 @@ describe("bot/keyboards/main-reply-keyboard", () => {
     expect(buttonTextAt(keyboard, 2, 1)).toBe("💡 Default");
     expect(buttonTextAt(keyboard, 3, 0)).toBe("🗂");
     expect(keyboard.resize_keyboard).toBe(true);
-    expect(keyboard.is_persistent).toBe(true);
+    expect(keyboard.is_persistent).toBeUndefined();
   });
 
   it("creates main keyboard with context info and custom variant", () => {
@@ -318,7 +318,7 @@ describe("bot/keyboards/main-reply-keyboard", () => {
 
     expect(nonEmptyRows).toEqual([[{ text: "🤖 Custom Agent" }]]);
     expect(keyboard.resize_keyboard).toBe(true);
-    expect(keyboard.is_persistent).toBe(true);
+    expect(keyboard.is_persistent).toBeUndefined();
 
     expect(removeKeyboard()).toEqual({ remove_keyboard: true });
   });

@@ -224,8 +224,16 @@ export function resolveInteractionGuardDecision(
   const recentCommand = command === "/recent";
   const panelCommand = command === "/panel";
   const panelCallback = callbackData?.startsWith("panel:") === true;
+  // Refreshing or closing the pinned panel only edits its own message, so it
+  // stays available while another prompt is waiting for an answer.
+  const panelMaintenanceCallback =
+    callbackData === "panel:refresh" || callbackData === "panel:close";
   const recentCallback =
     callbackData?.startsWith("recent:") === true || callbackData === "inline:cancel:recent";
+
+  if (panelMaintenanceCallback) {
+    return createAllowDecision(inputType, state, command, isBusy);
+  }
 
   // The status button and the Recent picker are the one-tap switch path. They
   // may run while a session is busy, but must not replace an approval or poll.

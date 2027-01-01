@@ -75,23 +75,23 @@ describe("SessionPanelService", () => {
     expect(deps.sessionPanel.getState()?.messageId).toBe(55);
   });
 
-  it("edits the existing panel on reopen and keeps old targets for stale buttons", async () => {
+  it("reopens at the bottom, replaces the old panel and keeps old targets for stale buttons", async () => {
     const deps = createTestAppContainer();
     const ctx = context();
+    ctx.api.sendMessage.mockResolvedValueOnce({ message_id: 55 }).mockResolvedValueOnce({ message_id: 56 });
     mocked.rows.mockResolvedValueOnce([row("a"), row("b")]);
     await deps.sessionPanel.open(ctx as never, deps);
 
     mocked.rows.mockResolvedValueOnce([row("b"), row("c")]);
     await deps.sessionPanel.open(ctx as never, deps);
 
-    expect(ctx.api.sendMessage).toHaveBeenCalledTimes(1);
-    expect(ctx.api.editMessageText).toHaveBeenCalledWith(
-      1,
-      55,
-      expect.stringContaining("Active sessions"),
-      expect.objectContaining({ reply_markup: expect.anything() }),
-    );
+    expect(ctx.api.editMessageText).not.toHaveBeenCalled();
+    expect(ctx.api.sendMessage).toHaveBeenCalledTimes(2);
+    expect(ctx.api.unpinChatMessage).toHaveBeenCalledWith(1, 55);
+    expect(ctx.api.deleteMessage).toHaveBeenCalledWith(1, 55);
+    expect(ctx.api.pinChatMessage).toHaveBeenLastCalledWith(1, 56, { disable_notification: true });
     const state = deps.sessionPanel.getState();
+    expect(state?.messageId).toBe(56);
     expect(state?.rows.map((item) => item.sessionId)).toEqual(["b", "c"]);
     expect(state?.targets.a).toEqual({ sessionId: "a", directory: "/repo" });
   });
@@ -117,41 +117,94 @@ describe("SessionPanelService", () => {
     expect(ctx.api.sendMessage).toHaveBeenCalledTimes(1);
   });
 
-  it("recreates the panel when Telegram refuses to edit the old message", async () => {
-    const store = await import("../../../src/app/stores/settings-store.js");
-    await store.setSessionPanelState({
-      chatId: 1,
-      messageId: 55,
-      rows: [{ sessionId: "a", directory: "/repo", title: "a", status: "idle" }],
-      targets: { a: { sessionId: "a", directory: "/repo" } },
-    });
+  it("refreshes the pinned panel even while another interaction is active", async () => {
     const deps = createTestAppContainer();
     const ctx = context();
-    ctx.api.editMessageText.mockRejectedValueOnce(new Error("Bad Request: message can't be edited"));
-    ctx.api.sendMessage.mockResolvedValueOnce({ message_id: 56 });
-    mocked.rows.mockResolvedValueOnce([row("a")]);
-
+    mocked.rows.mockResolvedValueOnce([row("a", "/repo", "idle")]);
     await deps.sessionPanel.open(ctx as never, deps);
+    startInteractionForTest(deps.interactionManager, {
+      kind: "permission",
+      expectedInput: "callback",
+    });
+    mocked.rows.mockResolvedValueOnce([
+      row("a", "/repo", "idle"),
+      row("b", "/repo", "running"),
+    ]);
 
-    expect(ctx.api.deleteMessage).toHaveBeenCalledWith(1, 55);
-    expect(ctx.api.sendMessage).toHaveBeenCalledTimes(1);
-    expect(ctx.api.pinChatMessage).toHaveBeenCalledWith(1, 56, { disable_notification: true });
-    expect(deps.sessionPanel.getState()?.messageId).toBe(56);
+    await deps.sessionPanel.refresh(ctx as never, deps);
+
+    expect(ctx.api.editMessageText).toHaveBeenCalledWith(
+      1,
+      55,
+      expect.stringContaining("⏳ 1 running"),
+      expect.objectContaining({ reply_markup: expect.anything() }),
+    );
+    expect(deps.sessionPanel.getState()?.rows.map((item) => item.sessionId)).toEqual(["a", "b"]);
   });
 
-  it("treats a not-modified edit as success", async () => {
+  it("re-pins an unpinned panel only when the refresh asks for it", async () => {
+    vi.useFakeTimers();
     const deps = createTestAppContainer();
     const ctx = context();
-    mocked.rows.mockResolvedValueOnce([row("a")]);
+    mocked.rows.mockResolvedValueOnce([row("a", "/repo", "idle")]);
     await deps.sessionPanel.open(ctx as never, deps);
-    ctx.api.editMessageText.mockClear();
-    ctx.api.editMessageText.mockRejectedValueOnce(new Error("Bad Request: message is not modified"));
+    ctx.api.pinChatMessage.mockClear();
 
-    mocked.rows.mockResolvedValueOnce([row("a")]);
-    await deps.sessionPanel.open(ctx as never, deps);
+    deps.sessionCounts.applyEvent({
+      id: "1",
+      type: "session.status",
+      properties: { sessionID: "a", status: { type: "busy" } },
+    } as never);
+    deps.sessionPanel.scheduleRefresh();
+    await vi.advanceTimersByTimeAsync(800);
+    expect(ctx.api.pinChatMessage).not.toHaveBeenCalled();
 
-    expect(ctx.api.sendMessage).toHaveBeenCalledTimes(1);
-    expect(deps.sessionPanel.getState()?.messageId).toBe(55);
+    deps.sessionPanel.scheduleRefresh({ pin: true });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(ctx.api.pinChatMessage).toHaveBeenCalledWith(1, 55, { disable_notification: true });
+  });
+
+  it("recreates the panel when a background refresh cannot edit the old message", async () => {
+    vi.useFakeTimers();
+    try {
+      const deps = createTestAppContainer();
+      const ctx = context();
+      mocked.rows.mockResolvedValueOnce([row("a")]);
+      await deps.sessionPanel.open(ctx as never, deps);
+      ctx.api.editMessageText.mockRejectedValueOnce(new Error("Bad Request: message can't be edited"));
+      ctx.api.sendMessage.mockResolvedValueOnce({ message_id: 56 });
+
+      deps.sessionPanel.scheduleRefresh();
+      await vi.advanceTimersByTimeAsync(800);
+
+      expect(ctx.api.deleteMessage).toHaveBeenCalledWith(1, 55);
+      expect(ctx.api.sendMessage).toHaveBeenCalledTimes(2);
+      expect(ctx.api.pinChatMessage).toHaveBeenCalledWith(1, 56, { disable_notification: true });
+      expect(deps.sessionPanel.getState()?.messageId).toBe(56);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("treats a not-modified background edit as success", async () => {
+    vi.useFakeTimers();
+    try {
+      const deps = createTestAppContainer();
+      const ctx = context();
+      mocked.rows.mockResolvedValueOnce([row("a")]);
+      await deps.sessionPanel.open(ctx as never, deps);
+      ctx.api.pinChatMessage.mockClear();
+      ctx.api.editMessageText.mockRejectedValueOnce(new Error("Bad Request: message is not modified"));
+
+      deps.sessionPanel.scheduleRefresh();
+      await vi.advanceTimersByTimeAsync(800);
+
+      expect(ctx.api.sendMessage).toHaveBeenCalledTimes(1);
+      expect(ctx.api.pinChatMessage).not.toHaveBeenCalled();
+      expect(deps.sessionPanel.getState()?.messageId).toBe(55);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("unpins and deletes the panel on close", async () => {
